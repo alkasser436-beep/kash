@@ -246,8 +246,6 @@ export const ProductModal: React.FC<ProductModalProps> = ({
     return () => window.removeEventListener('keydown', onKey);
   }, [isOpen, onClose]);
 
-  if (!isOpen) return null;
-
   const startCamera = async () => {
     setCameraError('');
     setVisionError('');
@@ -416,6 +414,8 @@ export const ProductModal: React.FC<ProductModalProps> = ({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, cameraActive, autoCapture]);
+
+  if (!isOpen) return null;
 
   const handleFileSelected = async (file: File) => {
     if (!file.type.startsWith('image/')) {
