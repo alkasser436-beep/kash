@@ -1,0 +1,12 @@
+{
+  "appId": "com.raseed.pos.scanner",
+  "appName": "Raseed Scanner",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true
+  },
+  "android": {
+    "allowMixedContent": true
+  }
+}

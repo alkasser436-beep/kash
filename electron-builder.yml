@@ -1,0 +1,30 @@
+appId: com.raseed.pos
+productName: Raseed POS
+copyright: Copyright © 2026 Raseed POS
+directories:
+  output: release
+files:
+  - electron/**/*
+  - dist/**/*
+  - public/pwa-512x512.png
+  - package.json
+  - '!node_modules/**/*'
+asar: true
+npmRebuild: false
+extraMetadata:
+  main: electron/main.cjs
+win:
+  icon: public/pwa-512x512.png
+  target:
+    - nsis
+    - portable
+  artifactName: Raseed-POS-${version}-${arch}.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Raseed POS
+portable:
+  artifactName: Raseed-POS-Portable-${version}.exe
