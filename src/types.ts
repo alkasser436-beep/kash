@@ -2,7 +2,9 @@ export type Language = 'ar' | 'en';
 export type Currency = 'USD' | 'LBP';
 export type PaperSize = '80mm' | '58mm' | 'A4' | 'A5';
 export type ThemeMode = 'light' | 'dark';
-export type AppView = 'pos' | 'inventory' | 'scale' | 'labels' | 'reports' | 'settings';
+export type AppView = 'home' | 'pos' | 'debts' | 'inventory' | 'scale' | 'labels' | 'reports' | 'settings';
+export type PaymentMethod = 'cash' | 'debt';
+export type DebtTransactionType = 'debt' | 'payment';
 export type UnitType = 'piece' | 'weight';
 export type BarcodeFormat = 'EAN13' | 'CODE128';
 export type LabelAlign = 'center' | 'right' | 'left';
@@ -161,6 +163,35 @@ export interface SaleRecord {
   changeCurrency: Currency;
   changeUsd: number;
   changeLbp: number;
+  paymentMethod?: PaymentMethod;
+  customerId?: string;
+  customerName?: string;
+  createdAt: number;
+}
+
+export interface Customer {
+  id: string;
+  name: string;
+  phone?: string;
+  notes?: string;
+  balanceUsd: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface DebtTransaction {
+  id: string;
+  customerId: string;
+  type: DebtTransactionType;
+  amountUsd: number;
+  amountLbp: number;
+  inputAmount: number;
+  inputCurrency: Currency;
+  exchangeRate: number;
+  balanceAfterUsd: number;
+  saleId?: string;
+  invoiceNumber?: string;
+  note?: string;
   createdAt: number;
 }
 
@@ -229,6 +260,8 @@ export interface BackupPayload {
   settings: AppSettings;
   products: Product[];
   sales: SaleRecord[];
+  customers?: Customer[];
+  debtTransactions?: DebtTransaction[];
   pendingScans?: PendingScan[];
 }
 

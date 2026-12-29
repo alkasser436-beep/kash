@@ -1,18 +1,27 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowLeft,
+  ArrowRight,
+  BookOpenCheck,
   Minus,
+  Moon,
   Plus,
   Printer,
   ScanLine,
   Search,
   ShoppingCart,
+  Sun,
   Trash2,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
-import type { AppSettings, CartItem, Currency, Product } from '../types';
+import type { AppSettings, CartItem, Currency, Customer, Product } from '../types';
 import { localizeCategory, STRINGS } from '../i18n/translations';
+import { DebtCustomerModal } from './DebtCustomerModal';
 import {
   formatLbp,
+  formatRate,
   formatUsd,
   getDualPrices,
   roundLbp,
@@ -23,6 +32,7 @@ import { formatWeight, normalizePluCode, parseWeightBarcode, roundQty3 } from '.
 
 interface PosViewProps {
   products: Product[];
+  customers: Customer[];
   cart: CartItem[];
   selectedCartIndex: number | null;
   onSelectCartIndex: (idx: number | null) => void;
@@ -42,11 +52,22 @@ interface PosViewProps {
     changeUsd: number;
     changeLbp: number;
   }) => void;
+  onCompleteDebtSale: (payload: {
+    customer: { id?: string; name: string; phone?: string; note?: string };
+    paidUsd: number;
+    paidLbp: number;
+    changeCurrency: Currency;
+  }) => Promise<void>;
+  onDebtModalOpenChange?: (open: boolean) => void;
+  onBackToHome: () => void;
+  onToggleTheme: () => void;
+  onToggleSound: () => void;
   completeTriggerCount: number;
 }
 
 export const PosView: React.FC<PosViewProps> = ({
   products,
+  customers,
   cart,
   selectedCartIndex,
   onSelectCartIndex,
@@ -60,6 +81,11 @@ export const PosView: React.FC<PosViewProps> = ({
   onOpenNewProduct,
   onOpenVisionScan,
   onCompleteSale,
+  onCompleteDebtSale,
+  onDebtModalOpenChange,
+  onBackToHome,
+  onToggleTheme,
+  onToggleSound,
   completeTriggerCount,
 }) => {
   const lang = settings.language || 'ar';
@@ -71,7 +97,18 @@ export const PosView: React.FC<PosViewProps> = ({
   const [paidUsdStr, setPaidUsdStr] = useState('');
   const [paidLbpStr, setPaidLbpStr] = useState('');
   const [changeCurrency, setChangeCurrency] = useState<Currency>('LBP');
+  const [debtModalOpen, setDebtModalOpen] = useState(false);
   const lastTriggerRef = useRef(completeTriggerCount);
+
+  useEffect(() => {
+    onDebtModalOpenChange?.(debtModalOpen);
+  }, [debtModalOpen, onDebtModalOpenChange]);
+
+  useEffect(() => {
+    return () => {
+      onDebtModalOpenChange?.(false);
+    };
+  }, [onDebtModalOpenChange]);
 
   const categories = useMemo(() => {
     const unique = new Set<string>();
@@ -156,6 +193,25 @@ export const PosView: React.FC<PosViewProps> = ({
     setPaidLbpStr('');
   };
 
+  const downPaymentUsd = hasEnteredPayment && isShortPayment ? totalPaidUsd : 0;
+
+  const handleConfirmDebtSale = async (customer: {
+    id?: string;
+    name: string;
+    phone?: string;
+    note?: string;
+  }) => {
+    await onCompleteDebtSale({
+      customer,
+      paidUsd: downPaymentUsd > 0 ? paidUsd : 0,
+      paidLbp: downPaymentUsd > 0 ? paidLbp : 0,
+      changeCurrency,
+    });
+    setDebtModalOpen(false);
+    setPaidUsdStr('');
+    setPaidLbpStr('');
+  };
+
   useEffect(() => {
     if (completeTriggerCount !== lastTriggerRef.current) {
       lastTriggerRef.current = completeTriggerCount;
@@ -232,8 +288,67 @@ export const PosView: React.FC<PosViewProps> = ({
     }
   };
 
+  const BackIcon = lang === 'ar' ? ArrowRight : ArrowLeft;
+
   return (
-    <div className="flex flex-col lg:flex-row h-[calc(100vh-3.5rem)] overflow-hidden">
+    <div className="min-h-screen lg:h-screen flex flex-col lg:overflow-hidden bg-[#F6F7F9] dark:bg-[#0B1117]">
+      {/* Standalone POS Header — clean, distraction-free */}
+      <header className="sticky top-0 z-20 h-13 px-3 sm:px-4 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121A24] flex items-center justify-between gap-2 shrink-0">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <button
+            type="button"
+            onClick={onBackToHome}
+            className="flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+          >
+            <BackIcon className="h-3.5 w-3.5" />
+            <span>{lang === 'ar' ? 'الرئيسية' : 'Home'}</span>
+          </button>
+
+          <div className="h-5 w-px bg-slate-200 dark:bg-slate-700 shrink-0" />
+
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-teal-700 text-white shrink-0">
+              <ShoppingCart className="h-3.5 w-3.5" />
+            </span>
+            <span className="font-display text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 truncate">
+              {settings.storeName || t.navPos}
+            </span>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          <span
+            className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-2.5 py-1 font-mono text-[11px] sm:text-xs font-semibold text-slate-700 dark:text-slate-200 tabular-nums whitespace-nowrap"
+            dir="ltr"
+          >
+            1$ = {formatRate(settings.exchangeRate)} LBP
+          </span>
+
+          <button
+            type="button"
+            onClick={onToggleSound}
+            className="rounded-lg p-1.5 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+            aria-label="Toggle sound"
+          >
+            {settings.soundEnabled ? (
+              <Volume2 className="h-4 w-4" />
+            ) : (
+              <VolumeX className="h-4 w-4 text-slate-400" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            className="rounded-lg p-1.5 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+            aria-label="Toggle theme"
+          >
+            {settings.theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          </button>
+        </div>
+      </header>
+
+      <div className="flex-1 flex flex-col lg:flex-row min-h-0 lg:overflow-hidden">
       {/* Start pane (Right in RTL, Left in LTR): Products Search, Categories & Grid */}
       <section className="flex-1 flex flex-col min-w-0 bg-[#F6F7F9] dark:bg-[#0B1117] border-b lg:border-b-0 lg:border-e border-slate-200 dark:border-slate-800">
         <div className="p-4 pb-3 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121A24] space-y-3">
@@ -760,17 +875,47 @@ export const PosView: React.FC<PosViewProps> = ({
             )}
           </div>
 
-          <button
-            type="button"
-            disabled={cart.length === 0 || isShortPayment}
-            onClick={handleCheckout}
-            className="w-full flex items-center justify-center gap-2 rounded-xl bg-teal-700 py-3 text-sm font-bold text-white hover:bg-teal-800 disabled:bg-slate-300 dark:disabled:bg-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed transition-colors cursor-pointer"
-          >
-            <Printer className="h-4 w-4" />
-            <span>{t.completeAndPrint}</span>
-          </button>
+          {hasEnteredPayment && isShortPayment && (
+            <p className="text-[11px] font-medium text-amber-700 dark:text-amber-400">
+              {t.debtDownPaymentHint}
+            </p>
+          )}
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              disabled={cart.length === 0 || isShortPayment}
+              onClick={handleCheckout}
+              className="flex items-center justify-center gap-1.5 rounded-xl bg-teal-700 py-3 px-2 text-sm font-bold text-white hover:bg-teal-800 disabled:bg-teal-700/10 dark:disabled:bg-teal-500/10 disabled:text-teal-800/60 dark:disabled:text-teal-300/60 disabled:border disabled:border-teal-700/25 dark:disabled:border-teal-400/25 disabled:cursor-not-allowed transition-colors cursor-pointer"
+            >
+              <Printer className="h-4 w-4 shrink-0" />
+              <span className="truncate">{t.payCashBtn}</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={cart.length === 0}
+              onClick={() => setDebtModalOpen(true)}
+              className="flex items-center justify-center gap-1.5 rounded-xl bg-amber-600 py-3 px-2 text-sm font-bold text-white hover:bg-amber-700 disabled:bg-amber-600/10 dark:disabled:bg-amber-500/10 disabled:text-amber-800/65 dark:disabled:text-amber-300/65 disabled:border disabled:border-amber-600/30 dark:disabled:border-amber-400/25 disabled:cursor-not-allowed transition-colors cursor-pointer"
+            >
+              <BookOpenCheck className="h-4 w-4 shrink-0" />
+              <span className="truncate">{t.payDebtBtn}</span>
+            </button>
+          </div>
         </div>
       </aside>
+
+      <DebtCustomerModal
+        isOpen={debtModalOpen}
+        customers={customers}
+        invoiceTotalUsd={totals.totalUsd}
+        invoiceTotalLbp={totals.totalLbp}
+        downPaymentUsd={downPaymentUsd}
+        settings={settings}
+        onClose={() => setDebtModalOpen(false)}
+        onConfirmDebt={handleConfirmDebtSale}
+      />
+      </div>
     </div>
   );
 };

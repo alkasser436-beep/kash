@@ -151,6 +151,17 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
               <span className="w-full text-slate-700 tabular-nums" dir="ltr">
                 {t.exchangeRateLabel}: 1$ = {formatRate(sale.exchangeRate)} LBP
               </span>
+              <span className="w-full flex justify-between text-slate-800 font-semibold">
+                <span>
+                  {t.paymentMethodLabel}{' '}
+                  {sale.paymentMethod === 'debt' ? t.debtMethodLabel : t.cashMethodLabel}
+                </span>
+                {sale.customerName && (
+                  <span>
+                    {t.customerRowLabel} {sale.customerName}
+                  </span>
+                )}
+              </span>
             </div>
 
             {/* Items Table */}
@@ -234,19 +245,38 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
                     </span>
                   </div>
                 )}
-                <div className="flex justify-between font-semibold pt-1">
-                  <span>
-                    {t.changeRowLabel} ({sale.changeCurrency === 'USD' ? t.usdWord : t.lbpWord})
-                  </span>
-                  <span
-                    className="font-mono tabular-nums"
-                    dir={sale.changeCurrency === 'USD' || !isRtl ? 'ltr' : 'rtl'}
-                  >
-                    {sale.changeCurrency === 'USD'
-                      ? formatUsd(sale.changeUsd)
-                      : formatLbp(sale.changeLbp, settings.lbpRounding, lang)}
-                  </span>
-                </div>
+                {sale.paymentMethod === 'debt' ? (
+                  <>
+                    {sale.totalPaidUsd > 0 && (
+                      <div className="flex justify-between">
+                        <span>{t.downPaymentRowLabel}</span>
+                        <span className="font-mono tabular-nums" dir="ltr">
+                          {formatUsd(sale.totalPaidUsd)}
+                        </span>
+                      </div>
+                    )}
+                    <div className="flex justify-between font-bold pt-1 border-t border-dotted border-slate-400">
+                      <span>{t.debtRecordedLabel}</span>
+                      <span className="font-mono tabular-nums" dir="ltr">
+                        {formatUsd(Math.max(0, sale.totalUsd - sale.totalPaidUsd))}
+                      </span>
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex justify-between font-semibold pt-1">
+                    <span>
+                      {t.changeRowLabel} ({sale.changeCurrency === 'USD' ? t.usdWord : t.lbpWord})
+                    </span>
+                    <span
+                      className="font-mono tabular-nums"
+                      dir={sale.changeCurrency === 'USD' || !isRtl ? 'ltr' : 'rtl'}
+                    >
+                      {sale.changeCurrency === 'USD'
+                        ? formatUsd(sale.changeUsd)
+                        : formatLbp(sale.changeLbp, settings.lbpRounding, lang)}
+                    </span>
+                  </div>
+                )}
               </div>
             </div>
 

@@ -1,20 +1,33 @@
 import * as XLSX from 'xlsx';
-import type { AppSettings, BackupPayload, Currency, PendingScan, Product, SaleRecord } from '../types';
+import type {
+  AppSettings,
+  BackupPayload,
+  Currency,
+  Customer,
+  DebtTransaction,
+  PendingScan,
+  Product,
+  SaleRecord,
+} from '../types';
 import { getDualPrices } from './currency';
 
 export function exportJsonBackup(
   products: Product[],
   sales: SaleRecord[],
   settings: AppSettings,
-  pendingScans: PendingScan[]
+  pendingScans: PendingScan[],
+  customers: Customer[] = [],
+  debtTransactions: DebtTransaction[] = []
 ) {
   const payload: BackupPayload = {
     app: 'raseed-pos',
-    version: 1,
+    version: 2,
     exportedAt: Date.now(),
     settings,
     products,
     sales,
+    customers,
+    debtTransactions,
     pendingScans,
   };
 
@@ -45,6 +58,8 @@ export async function parseJsonBackup(file: File): Promise<BackupPayload> {
     settings: parsed.settings as AppSettings,
     products: parsed.products,
     sales: parsed.sales,
+    customers: Array.isArray(parsed.customers) ? parsed.customers : [],
+    debtTransactions: Array.isArray(parsed.debtTransactions) ? parsed.debtTransactions : [],
     pendingScans: Array.isArray(parsed.pendingScans) ? parsed.pendingScans : [],
   };
 }
@@ -52,7 +67,8 @@ export async function parseJsonBackup(file: File): Promise<BackupPayload> {
 export function exportExcelBackup(
   products: Product[],
   sales: SaleRecord[],
-  settings: AppSettings
+  settings: AppSettings,
+  customers: Customer[] = []
 ) {
   const wb = XLSX.utils.book_new();
 
@@ -83,6 +99,8 @@ export function exportExcelBackup(
   const salesRows = sales.map((s) => ({
     'رقم الفاتورة': s.invoiceNumber,
     'التاريخ': new Date(s.createdAt).toLocaleString('en-GB'),
+    'طريقة الدفع': s.paymentMethod === 'debt' ? 'دين' : 'نقدي',
+    'الزبون': s.customerName || '',
     'عدد القطع': s.itemCount,
     'سعر الصرف': s.exchangeRate,
     'الإجمالي ($)': Number(s.totalUsd.toFixed(2)),
@@ -96,6 +114,19 @@ export function exportExcelBackup(
   }));
   const wsSales = XLSX.utils.json_to_sheet(salesRows);
   XLSX.utils.book_append_sheet(wb, wsSales, 'الفواتير');
+
+  // Sheet 3: Customer Debts
+  if (customers.length > 0) {
+    const debtRows = customers.map((c) => ({
+      'اسم الزبون': c.name,
+      'الهاتف': c.phone || '',
+      'الرصيد المتبقي ($)': Number(c.balanceUsd.toFixed(2)),
+      'الرصيد المتبقي (ل.ل)': Math.round(c.balanceUsd * settings.exchangeRate),
+      'ملاحظات': c.notes || '',
+    }));
+    const wsDebts = XLSX.utils.json_to_sheet(debtRows);
+    XLSX.utils.book_append_sheet(wb, wsDebts, 'الديون');
+  }
 
   const dateStr = new Date().toISOString().slice(0, 10);
   XLSX.writeFile(wb, `raseed-pos-report-${dateStr}.xlsx`);
